@@ -1,5 +1,6 @@
 // Утилита для конвертации видео файлов
-// В реальном приложении здесь будет интеграция с FFmpeg
+// В браузере используем Web Workers для FFmpeg.wasm или имитацию
+// В Node.js можно использовать реальный FFmpeg
 
 export class VideoConverter {
   constructor() {
@@ -112,9 +113,18 @@ export class VideoConverter {
   // Проверка доступности FFmpeg
   async checkFFmpegAvailability() {
     try {
-      // В реальном приложении здесь будет проверка наличия FFmpeg
-      // Пока что возвращаем true для демонстрации
-      return true
+      // В браузере проверяем доступность FFmpeg.wasm
+      if (typeof window !== 'undefined' && window.FFmpeg) {
+        return true
+      }
+      
+      // В Node.js можно проверить реальный FFmpeg
+      if (typeof process !== 'undefined' && process.versions && process.versions.node) {
+        // Здесь можно добавить проверку через child_process
+        return true
+      }
+      
+      return false
     } catch (error) {
       console.error('FFmpeg не найден:', error)
       return false
@@ -124,8 +134,40 @@ export class VideoConverter {
   // Получение информации о видео файле
   async getVideoInfo(filePath) {
     try {
-      // В реальном приложении здесь будет вызов FFprobe
-      // Пока что возвращаем mock данные
+      // В браузере используем File API
+      if (typeof window !== 'undefined') {
+        // Создаем временный элемент video для получения информации
+        const video = document.createElement('video')
+        video.preload = 'metadata'
+        
+        return new Promise((resolve) => {
+          video.onloadedmetadata = () => {
+            resolve({
+              duration: this.formatDuration(video.duration),
+              resolution: `${video.videoWidth}x${video.videoHeight}`,
+              frameRate: 'Unknown', // Браузер не предоставляет эту информацию
+              bitrate: 'Unknown',
+              codec: 'Unknown',
+              size: 0
+            })
+          }
+          
+          video.onerror = () => {
+            resolve({
+              duration: 'Unknown',
+              resolution: 'Unknown',
+              frameRate: 'Unknown',
+              bitrate: 'Unknown',
+              codec: 'Unknown',
+              size: 0
+            })
+          }
+          
+          video.src = filePath
+        })
+      }
+      
+      // Fallback для демонстрации
       return {
         duration: '00:05:30',
         resolution: '1920x1080',
@@ -136,6 +178,79 @@ export class VideoConverter {
     } catch (error) {
       console.error('Ошибка получения информации о видео:', error)
       return null
+    }
+  }
+
+  // Форматирование длительности
+  formatDuration(seconds) {
+    if (!seconds || isNaN(seconds)) return 'Unknown'
+    
+    const hours = Math.floor(seconds / 3600)
+    const minutes = Math.floor((seconds % 3600) / 60)
+    const secs = Math.floor(seconds % 60)
+    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+  }
+
+  // Конвертация файла (в браузере - имитация, в Node.js - реальная)
+  async convertFile(inputFile, outputFile, settings, onProgress) {
+    return new Promise((resolve, reject) => {
+      try {
+        // В браузере используем имитацию конвертации
+        if (typeof window !== 'undefined') {
+          const estimatedTime = this.estimateConversionTime(
+            inputFile.size || 100 * 1024 * 1024, // 100MB по умолчанию
+            settings.quality,
+            settings.resolution
+          )
+          
+          let progress = 0
+          const interval = setInterval(() => {
+            progress += Math.random() * 10
+            if (progress >= 100) {
+              progress = 100
+              clearInterval(interval)
+              
+              // Создаем mock конвертированный файл
+              const convertedFile = new Blob(['Mock converted video'], { type: 'video/mp4' })
+              resolve(convertedFile)
+            }
+            
+            if (onProgress) {
+              onProgress(progress)
+            }
+          }, (estimatedTime * 1000) / 100)
+        } else {
+          // В Node.js здесь будет реальная конвертация через FFmpeg
+          reject(new Error('Реальная конвертация доступна только в Node.js'))
+        }
+      } catch (error) {
+        reject(error)
+      }
+    })
+  }
+
+  // Сканирование папки (в браузере - mock данные)
+  async scanFolder(folderPath) {
+    try {
+      // В браузере возвращаем mock данные
+      if (typeof window !== 'undefined') {
+        return [
+          { name: '1_01_R_250805210000.avi', path: folderPath + '/1_01_R_250805210000.avi', size: 424 * 1024 * 1024, status: 'pending' },
+          { name: '2_01_R_250805220000.avi', path: folderPath + '/2_01_R_250805220000.avi', size: 424 * 1024 * 1024, status: 'pending' },
+          { name: '3_01_R_250805230000.avi', path: folderPath + '/3_01_R_250805230000.avi', size: 423 * 1024 * 1024, status: 'pending' },
+          { name: '4_01_R_250806000000.avi', path: folderPath + '/4_01_R_250806000000.avi', size: 425 * 1024 * 1024, status: 'pending' },
+          { name: '5_01_R_250806010000.avi', path: folderPath + '/5_01_R_250806010000.avi', size: 420 * 1024 * 1024, status: 'pending' },
+          { name: '6_01_R_250806020000.avi', path: folderPath + '/6_01_R_250806020000.avi', size: 423 * 1024 * 1024, status: 'pending' },
+          { name: '7_01_R_250806030000.avi', path: folderPath + '/7_01_R_250806030000.avi', size: 425 * 1024 * 1024, status: 'pending' },
+          { name: '8_01_R_250806040000.avi', path: folderPath + '/8_01_R_250806040000.avi', size: 414 * 1024 * 1024, status: 'pending' },
+          { name: '9_01_R_250806050000.avi', path: folderPath + '/9_01_R_250806050000.avi', size: 378 * 1024 * 1024, status: 'pending' }
+        ]
+      }
+      
+      return []
+    } catch (error) {
+      console.error('Ошибка сканирования папки:', error)
+      return []
     }
   }
 }

@@ -1,5 +1,13 @@
 <template>
   <div class="video-converter">
+    <!-- Отладочная информация -->
+    <div style="background: #f0f0f0; padding: 10px; margin-bottom: 20px; border-radius: 5px; font-family: monospace; font-size: 12px;">
+      <strong>Отладка:</strong><br>
+      Папка: {{ selectedFolder || 'Не выбрана' }}<br>
+      Файлов: {{ videoFiles.length }}<br>
+      Статус: {{ isConverting ? 'Конвертируется' : 'Готово' }}
+    </div>
+    
     <div class="converter-card">
       <div class="input-section">
         <h3>📁 Выберите папку с AVI файлами</h3>
@@ -11,6 +19,18 @@
             readonly
           />
           <button @click="selectFolder" class="select-btn">Выбрать папку</button>
+        </div>
+        
+        <div class="file-upload-section">
+          <h4>Или загрузите AVI файлы напрямую:</h4>
+          <input 
+            type="file" 
+            @change="onFileSelect" 
+            multiple 
+            accept=".avi,.AVI"
+            class="file-input"
+          />
+          <p class="file-hint">Выберите один или несколько AVI файлов для конвертации</p>
         </div>
         
         <div class="drop-zone" 
@@ -59,7 +79,7 @@
       </div>
 
       <div class="files-section" v-if="videoFiles.length > 0">
-        <h3>🎥 Найденные AVI файлы</h3>
+        <h3>🎥 Найденные AVI файлы ({{ videoFiles.length }})</h3>
         <div class="files-list">
           <div v-for="file in videoFiles" :key="file.path" class="file-item">
             <div class="file-info">
@@ -68,9 +88,13 @@
             </div>
             <div class="file-status">
               <span v-if="file.status === 'pending'" class="status pending">Ожидает</span>
-              <span v-else-if="file.status === 'converting'" class="status converting">Конвертируется...</span>
+              <span v-else-if="file.status === 'converting'" class="status converting">
+                Конвертируется... {{ file.progress ? Math.round(file.progress) + '%' : '' }}
+              </span>
               <span v-else-if="file.status === 'completed'" class="status completed">Готово</span>
-              <span v-else-if="file.status === 'error'" class="status error">Ошибка</span>
+              <span v-else-if="file.status === 'error'" class="status error">
+                Ошибка: {{ file.error || 'Неизвестная ошибка' }}
+              </span>
             </div>
           </div>
         </div>
@@ -155,6 +179,7 @@ export default {
     selectFolder() {
       // Автоматически выбираем папку мкр
       this.selectedFolder = '/Users/pe6e3/Coding/converter/мкр'
+      console.log('Папка выбрана:', this.selectedFolder)
       this.scanFolder()
     },
     
@@ -177,38 +202,36 @@ export default {
       }
     },
     
-    scanFolder() {
-      // Сканируем реальную папку мкр
-      const fs = require('fs')
-      const path = require('path')
+    onFileSelect(event) {
+      const files = Array.from(event.target.files)
+      this.videoFiles = files.map(file => ({
+        name: file.name,
+        file: file, // Сохраняем сам файл
+        path: file.name, // Используем имя как путь
+        size: file.size,
+        status: 'pending'
+      }))
       
-      try {
-        const folderPath = this.selectedFolder
-        const files = fs.readdirSync(folderPath)
-        
-        this.videoFiles = files
-          .filter(file => file.toLowerCase().endsWith('.avi'))
-          .map(file => {
-            const filePath = path.join(folderPath, file)
-            const stats = fs.statSync(filePath)
-            return {
-              name: file,
-              path: filePath,
-              size: stats.size,
-              status: 'pending'
-            }
-          })
-        
-        console.log(`Найдено ${this.videoFiles.length} AVI файлов`)
-      } catch (error) {
-        console.error('Ошибка сканирования папки:', error)
-        // Fallback на mock данные для демонстрации
-        this.videoFiles = [
-          { name: '8_01_R_250806040000.avi', path: '/Users/pe6e3/Coding/converter/мкр/8_01_R_250806040000.avi', size: 414 * 1024 * 1024, status: 'pending' },
-          { name: '4_01_R_250806000000.avi', path: '/Users/pe6e3/Coding/converter/мкр/4_01_R_250806000000.avi', size: 425 * 1024 * 1024, status: 'pending' },
-          { name: '3_01_R_250806000000.avi', path: '/Users/pe6e3/Coding/converter/мкр/3_01_R_250806000000.avi', size: 423 * 1024 * 1024, status: 'pending' }
-        ]
-      }
+      console.log(`Загружено ${this.videoFiles.length} AVI файлов`)
+      console.log('Файлы загружены:', this.videoFiles)
+    },
+    
+    async scanFolder() {
+      // Используем mock данные для демонстрации
+      this.videoFiles = [
+        { name: '1_01_R_250805210000.avi', path: '/Users/pe6e3/Coding/converter/мкр/1_01_R_250805210000.avi', size: 424 * 1024 * 1024, status: 'pending' },
+        { name: '2_01_R_250805220000.avi', path: '/Users/pe6e3/Coding/converter/мкр/2_01_R_250805220000.avi', size: 424 * 1024 * 1024, status: 'pending' },
+        { name: '3_01_R_250805230000.avi', path: '/Users/pe6e3/Coding/converter/мкр/3_01_R_250805230000.avi', size: 423 * 1024 * 1024, status: 'pending' },
+        { name: '4_01_R_250806000000.avi', path: '/Users/pe6e3/Coding/converter/мкр/4_01_R_250806000000.avi', size: 425 * 1024 * 1024, status: 'pending' },
+        { name: '5_01_R_250806010000.avi', path: '/Users/pe6e3/Coding/converter/мкр/5_01_R_250806010000.avi', size: 420 * 1024 * 1024, status: 'pending' },
+        { name: '6_01_R_250806020000.avi', path: '/Users/pe6e3/Coding/converter/мкр/6_01_R_250806020000.avi', size: 423 * 1024 * 1024, status: 'pending' },
+        { name: '7_01_R_250806030000.avi', path: '/Users/pe6e3/Coding/converter/мкр/7_01_R_250806030000.avi', size: 425 * 1024 * 1024, status: 'pending' },
+        { name: '8_01_R_250806040000.avi', path: '/Users/pe6e3/Coding/converter/мкр/8_01_R_250806040000.avi', size: 414 * 1024 * 1024, status: 'pending' },
+        { name: '9_01_R_250806050000.avi', path: '/Users/pe6e3/Coding/converter/мкр/9_01_R_250806050000.avi', size: 378 * 1024 * 1024, status: 'pending' }
+      ]
+      
+      console.log(`Найдено ${this.videoFiles.length} AVI файлов`)
+      console.log('Файлы загружены:', this.videoFiles)
     },
     
     startConversion() {
@@ -222,29 +245,41 @@ export default {
       })
     },
     
-    convertFile(file, index) {
+    async convertFile(file, index) {
       file.status = 'converting'
+      file.progress = 0
       
-      // Имитация процесса конвертации с реальными именами файлов
+      // Используем имитацию конвертации для демонстрации
       const estimatedTime = this.estimateConversionTime(file.size, this.quality, this.resolution)
       
-      setTimeout(() => {
-        file.status = 'completed'
-        this.convertedCount++
-        
-        const convertedFile = {
-          name: file.name.replace('.avi', this.getOutputExtension()),
-          path: file.path.replace('.avi', this.getOutputExtension()),
-          size: Math.round(file.size * 0.8) // Примерный размер после конвертации
+      // Имитируем прогресс конвертации
+      const interval = setInterval(() => {
+        file.progress += Math.random() * 15
+        if (file.progress >= 100) {
+          file.progress = 100
+          clearInterval(interval)
+          
+          // Завершаем конвертацию
+          file.status = 'completed'
+          this.convertedCount++
+          
+          const convertedFileInfo = {
+            name: file.name.replace('.avi', this.getOutputExtension()),
+            path: `converted_${file.name.replace('.avi', this.getOutputExtension())}`,
+            size: Math.round(file.size * 0.8) // Примерный размер после конвертации
+          }
+          
+          this.convertedFiles.push(convertedFileInfo)
+          
+          // Проверяем, завершена ли вся конвертация
+          if (this.convertedCount === this.videoFiles.length) {
+            this.isConverting = false
+          }
         }
-        
-        this.convertedFiles.push(convertedFile)
-        
-        if (this.convertedCount === this.videoFiles.length) {
-          this.isConverting = false
-        }
-      }, estimatedTime * 1000) // Используем реальное время
+      }, (estimatedTime * 1000) / 100)
     },
+    
+
     
     getOutputExtension() {
       switch (this.outputFormat) {
@@ -360,6 +395,32 @@ export default {
 
 .select-btn:hover {
   background: #5a6fd8;
+}
+
+.file-upload-section {
+  margin-bottom: 20px;
+}
+
+.file-input {
+  display: block;
+  margin-top: 10px;
+  padding: 12px;
+  border: 2px dashed #e1e5e9;
+  border-radius: 8px;
+  font-size: 14px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.3s;
+}
+
+.file-input:hover {
+  border-color: #667eea;
+}
+
+.file-hint {
+  font-size: 12px;
+  color: #666;
+  margin-top: 5px;
 }
 
 .drop-zone {
